@@ -19,28 +19,14 @@ export default function CustomersPage() {
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  /* 🔍 FILTERS */
   const [filters, setFilters] = useState({
     name: "",
     email: "",
     status: "ACTIVE",
   });
 
-  /* 🔍 SEARCH BY ID */
   const [searchId, setSearchId] = useState("");
 
-  /* NOTIFICATIONS */
-  const [notification, setNotification] = useState({
-    type: "",
-    message: "",
-  });
-
-  /* MODALS */
-  const [showCreate, setShowCreate] = useState(false);
-  const [showDelete, setShowDelete] = useState(false);
-  const [deleteId, setDeleteId] = useState(null);
-
-  /* EDIT */
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({
     name: "",
@@ -48,59 +34,62 @@ export default function CustomersPage() {
     phone: "",
   });
 
-  /* ---------- LOAD CUSTOMERS (FILTER + PAGINATION) ---------- */
+  const [showCreate, setShowCreate] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteId, setDeleteId] = useState(null);
+
+  const [notification, setNotification] = useState({
+    type: "",
+    message: "",
+  });
+
+  const showMessage = (type, message) => {
+    setNotification({ type, message });
+    setTimeout(() => {
+      setNotification({ type: "", message: "" });
+    }, 2000);
+  };
+
+  /* ================= LOAD ================= */
   const loadCustomers = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        page,
-        size: 5,
-        ...(filters.name && { name: filters.name }),
-        ...(filters.email && { email: filters.email }),
-        ...(filters.status && { status: filters.status }),
-      });
-
-      const res = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL}/customers?${params}`
-      );
-
-      if (!res.ok) throw new Error();
-
-      const data = await res.json();
+      const data = await getCustomers(page, 5, filters);
       setCustomers(data.content);
       setTotalPages(data.totalPages);
     } catch {
-      setNotification({
-        type: "error",
-        message: "Failed to load customers",
-      });
+      showMessage("error", "Failed to load customers");
     } finally {
       setLoading(false);
     }
   };
 
-  /* IMPORTANT FIX */
+  /* 🔥 FIX: React to BOTH page + filters */
   useEffect(() => {
     if (!searchId) {
       loadCustomers();
     }
-  }, [page]);
+  }, [page, filters]);
 
-  /* ---------- APPLY FILTERS ---------- */
+  /* ================= FILTERS ================= */
   const applyFilters = () => {
     setSearchId("");
     setPage(0);
-    loadCustomers();
+    // ❌ removed manual loadCustomers()
   };
 
-  const clearAll = () => {
-    setFilters({ name: "", email: "", status: "ACTIVE" });
+  const clearFilters = () => {
     setSearchId("");
+    setFilters({
+      name: "",
+      email: "",
+      status: "ACTIVE",
+    });
     setPage(0);
-    loadCustomers();
+    // ❌ removed manual loadCustomers()
   };
 
-  /* ---------- SEARCH BY ID ---------- */
+  /* ================= SEARCH BY ID ================= */
   const handleSearchById = async () => {
     if (!searchId) return;
 
@@ -110,18 +99,45 @@ export default function CustomersPage() {
       setCustomers([customer]);
       setTotalPages(1);
       setPage(0);
-    } catch (err) {
+    } catch {
+      showMessage("error", "Customer not found");
       setCustomers([]);
-      setNotification({
-        type: "error",
-        message: err.message || "Customer not found",
-      });
     } finally {
       setLoading(false);
     }
   };
 
-  /* ---------- EDIT ---------- */
+  /* ================= CREATE ================= */
+  const handleCreateCustomer = async (data) => {
+    try {
+      await createCustomer(data);
+      setShowCreate(false);
+      showMessage("success", "Customer created successfully");
+      loadCustomers();
+    } catch {
+      showMessage("error", "Create failed");
+    }
+  };
+
+  /* ================= DELETE ================= */
+  const handleDeleteRequest = (id) => {
+    setDeleteId(id);
+    setShowDelete(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    try {
+      await deleteCustomer(deleteId);
+      setShowDelete(false);
+      setDeleteId(null);
+      showMessage("success", "Customer deleted successfully");
+      loadCustomers();
+    } catch {
+      showMessage("error", "Delete failed");
+    }
+  };
+
+  /* ================= EDIT ================= */
   const handleEdit = (c) => {
     setEditingId(c.id);
     setEditData({
@@ -135,62 +151,14 @@ export default function CustomersPage() {
     try {
       await updateCustomer(id, editData);
       setEditingId(null);
-      setNotification({
-        type: "success",
-        message: "Customer updated successfully",
-      });
+      showMessage("success", "Customer updated successfully");
       loadCustomers();
     } catch {
-      setNotification({
-        type: "error",
-        message: "Update failed",
-      });
+      showMessage("error", "Update failed");
     }
   };
 
-  /* ---------- DELETE ---------- */
-  const handleDeleteRequest = (id) => {
-    setDeleteId(id);
-    setShowDelete(true);
-  };
-
-  const handleDeleteConfirm = async () => {
-    try {
-      await deleteCustomer(deleteId);
-      setShowDelete(false);
-      setDeleteId(null);
-      setNotification({
-        type: "success",
-        message: "Customer deleted successfully",
-      });
-      loadCustomers();
-    } catch {
-      setNotification({
-        type: "error",
-        message: "Delete failed",
-      });
-    }
-  };
-
-  /* ---------- CREATE ---------- */
-  const handleCreateCustomer = async (data) => {
-    try {
-      await createCustomer(data);
-      setShowCreate(false);
-      setNotification({
-        type: "success",
-        message: "Customer created successfully",
-      });
-      loadCustomers();
-    } catch (err) {
-      setNotification({
-        type: "error",
-        message: err.message || "Create failed",
-      });
-    }
-  };
-
-  /* ---------- UI ---------- */
+  /* ================= UI ================= */
   return (
     <div style={{ padding: "20px" }}>
       <h2>Customers</h2>
@@ -201,58 +169,6 @@ export default function CustomersPage() {
         onClose={() => setNotification({ type: "", message: "" })}
       />
 
-      {/* FILTER BAR */}
-      <div style={{ marginBottom: "15px" }}>
-        <input
-          placeholder="Search by name"
-          value={filters.name}
-          onChange={(e) =>
-            setFilters({ ...filters, name: e.target.value })
-          }
-        />
-
-        <input
-          placeholder="Search by email"
-          value={filters.email}
-          onChange={(e) =>
-            setFilters({ ...filters, email: e.target.value })
-          }
-          style={{ marginLeft: "8px" }}
-        />
-
-        <select
-          value={filters.status}
-          onChange={(e) =>
-            setFilters({ ...filters, status: e.target.value })
-          }
-          style={{ marginLeft: "8px" }}
-        >
-          <option value="ACTIVE">ACTIVE</option>
-          <option value="INACTIVE">INACTIVE</option>
-        </select>
-
-        <button onClick={applyFilters} style={{ marginLeft: "8px" }}>
-          Apply
-        </button>
-        <button onClick={clearAll} style={{ marginLeft: "5px" }}>
-          Clear
-        </button>
-      </div>
-
-      {/* SEARCH BY ID */}
-      <div style={{ marginBottom: "15px" }}>
-        <input
-          placeholder="Search by Customer ID"
-          value={searchId}
-          onChange={(e) => setSearchId(e.target.value)}
-          style={{ width: "200px" }}
-        />
-        <button onClick={handleSearchById} style={{ marginLeft: "8px" }}>
-          Search
-        </button>
-      </div>
-
-      {/* CREATE */}
       <button
         onClick={() => setShowCreate(true)}
         disabled={role !== "ADMIN"}
@@ -278,6 +194,58 @@ export default function CustomersPage() {
         />
       )}
 
+      {/* FILTERS */}
+      <div style={{ marginBottom: "15px" }}>
+        <input
+          placeholder="Search by name"
+          value={filters.name}
+          onChange={(e) =>
+            setFilters({ ...filters, name: e.target.value })
+          }
+        />
+
+        <input
+          placeholder="Search by email"
+          value={filters.email}
+          onChange={(e) =>
+            setFilters({ ...filters, email: e.target.value })
+          }
+          style={{ marginLeft: 8 }}
+        />
+
+        <select
+          value={filters.status}
+          onChange={(e) =>
+            setFilters({ ...filters, status: e.target.value })
+          }
+          style={{ marginLeft: 8 }}
+        >
+          <option value="ACTIVE">ACTIVE</option>
+          <option value="INACTIVE">INACTIVE</option>
+        </select>
+
+        <button onClick={applyFilters} style={{ marginLeft: 8 }}>
+          Apply
+        </button>
+
+        <button onClick={clearFilters} style={{ marginLeft: 4 }}>
+          Clear
+        </button>
+      </div>
+
+      {/* SEARCH BY ID */}
+      <div style={{ marginBottom: 15 }}>
+        <input
+          placeholder="Search by Customer ID"
+          value={searchId}
+          onChange={(e) => setSearchId(e.target.value)}
+        />
+
+        <button onClick={handleSearchById} style={{ marginLeft: 8 }}>
+          Search
+        </button>
+      </div>
+
       {loading && <p>Loading...</p>}
       {!loading && customers.length === 0 && <p>No customers found</p>}
 
@@ -293,103 +261,104 @@ export default function CustomersPage() {
               <th>Actions</th>
             </tr>
           </thead>
+
           <tbody>
-  {customers.map((c) => (
-    <tr key={c.id}>
-      <td>{c.id}</td>
+            {customers.map((c) => (
+              <tr key={c.id}>
+                <td>{c.id}</td>
 
-      {/* NAME */}
-      <td>
-        {editingId === c.id ? (
-          <input
-            value={editData.name}
-            onChange={(e) =>
-              setEditData({ ...editData, name: e.target.value })
-            }
-          />
-        ) : (
-          c.name
-        )}
-      </td>
+                <td>
+                  {editingId === c.id ? (
+                    <input
+                      value={editData.name}
+                      onChange={(e) =>
+                        setEditData({ ...editData, name: e.target.value })
+                      }
+                    />
+                  ) : (
+                    c.name
+                  )}
+                </td>
 
-      {/* EMAIL */}
-      <td>
-        {editingId === c.id ? (
-          <input
-            value={editData.email}
-            onChange={(e) =>
-              setEditData({ ...editData, email: e.target.value })
-            }
-          />
-        ) : (
-          c.email
-        )}
-      </td>
+                <td>
+                  {editingId === c.id ? (
+                    <input
+                      value={editData.email}
+                      onChange={(e) =>
+                        setEditData({ ...editData, email: e.target.value })
+                      }
+                    />
+                  ) : (
+                    c.email
+                  )}
+                </td>
 
-      {/* PHONE */}
-      <td>
-        {editingId === c.id ? (
-          <input
-            value={editData.phone}
-            onChange={(e) =>
-              setEditData({ ...editData, phone: e.target.value })
-            }
-          />
-        ) : (
-          c.phone
-        )}
-      </td>
+                <td>
+                  {editingId === c.id ? (
+                    <input
+                      value={editData.phone}
+                      onChange={(e) =>
+                        setEditData({ ...editData, phone: e.target.value })
+                      }
+                    />
+                  ) : (
+                    c.phone
+                  )}
+                </td>
 
-      <td>{c.status}</td>
+                <td>{c.status}</td>
 
-      {/* ACTIONS */}
-      <td>
-        {editingId === c.id ? (
-          <>
-            <button onClick={() => handleSave(c.id)}>Save</button>
-            <button
-              onClick={() => setEditingId(null)}
-              style={{ marginLeft: "6px" }}
-            >
-              Cancel
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              disabled={role !== "ADMIN"}
-              onClick={() => handleEdit(c)}
-            >
-              Edit
-            </button>
-            <button
-              disabled={role !== "ADMIN"}
-              onClick={() => handleDeleteRequest(c.id)}
-              style={{ marginLeft: "6px" }}
-            >
-              Delete
-            </button>
-          </>
-        )}
-      </td>
-    </tr>
-  ))}
-</tbody>
+                <td>
+                  {editingId === c.id ? (
+                    <>
+                      <button onClick={() => handleSave(c.id)}>
+                        Save
+                      </button>
+                      <button
+                        onClick={() => setEditingId(null)}
+                        style={{ marginLeft: 4 }}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        disabled={role !== "ADMIN"}
+                        onClick={() => handleEdit(c)}
+                      >
+                        Edit
+                      </button>
 
+                      <button
+                        disabled={role !== "ADMIN"}
+                        onClick={() => handleDeleteRequest(c.id)}
+                        style={{ marginLeft: 4 }}
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       )}
 
       {/* PAGINATION */}
-      <div style={{ marginTop: "15px" }}>
+      <div style={{ marginTop: 15 }}>
         <button
           disabled={page === 0 || searchId}
           onClick={() => setPage(page - 1)}
         >
           Prev
         </button>
+
         <span style={{ margin: "0 10px" }}>
           Page {page + 1} of {totalPages}
         </span>
+
         <button
           disabled={page === totalPages - 1 || searchId}
           onClick={() => setPage(page + 1)}

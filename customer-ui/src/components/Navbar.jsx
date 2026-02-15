@@ -28,7 +28,7 @@ export default function Navbar() {
       <div>
         {user && (
           <span style={{ marginRight: "15px" }}>
-            {user} ({role})
+            {user.email || user["cognito:username"] || "User"} ({role})
           </span>
         )}
         <button onClick={handleLogout}>Logout</button>
