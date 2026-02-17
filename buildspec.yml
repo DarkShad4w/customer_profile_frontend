@@ -21,14 +21,13 @@ phases:
       - npm run build
 
   post_build:
-    commands:
-      - echo Uploading to S3...
-      - aws s3 sync dist/ s3://$S3_BUCKET --delete
+  commands:
+    - echo Uploading to S3...
+    - aws s3 sync dist/ s3://$S3_BUCKET --delete
 
-      - echo Invalidating CloudFront...
-      - aws cloudfront create-invalidation \
-          --distribution-id $CLOUDFRONT_DIST_ID \
-          --paths "/*"
+    - echo Invalidating CloudFront...
+    - aws cloudfront create-invalidation --distribution-id $CLOUDFRONT_DIST_ID --paths "/*"
+
 
 artifacts:
   files:
